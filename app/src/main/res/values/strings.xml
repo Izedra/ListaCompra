@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">Listacompra</string>
+    <string name="add_item">Añadir artículo</string>
+    <string name="edit_item">Editar artículo</string>
+    <string name="item_name">Artículo</string>
+    <string name="item_quantity">Cantidad</string>
+    <string name="save">Guardar</string>
+    <string name="cancel">Cancelar</string>
+    <string name="delete">Borrar</string>
+    <string name="clear_purchased">Borrar comprados</string>
+    <string name="empty_list">Tu lista está vacía.\nPulsa + para añadir un artículo.</string>
+    <string name="pending_header">Por comprar (%1$d)</string>
+    <string name="purchased_header">Comprado (%1$d)</string>
+    <string name="item_deleted">Artículo borrado</string>
+    <string name="undo">Deshacer</string>
+    <string name="quantity_format">×%1$d</string>
+</resources>
