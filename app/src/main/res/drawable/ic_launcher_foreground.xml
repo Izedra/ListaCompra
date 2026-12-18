@@ -3,14 +3,29 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Carrito de la compra sencillo -->
+    <!-- Hoja de la lista -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M34,38h6l6,24h22l5,-18H45l-1.5,-6H34z" />
+        android:pathData="M41,28h26a7,7 0,0 1,7 7v38a7,7 0,0 1,-7 7h-26a7,7 0,0 1,-7 -7v-38a7,7 0,0 1,7 -7z" />
+    <!-- Elementos marcados -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M50,70m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
+        android:fillColor="#F9A825"
+        android:pathData="M39,42a5,5 0,1 0,10 0a5,5 0,1 0,-10 0zM39,54a5,5 0,1 0,10 0a5,5 0,1 0,-10 0z" />
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M66,70m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
+        android:pathData="M41.5,42l2,2l3.5,-3.5M41.5,54l2,2l3.5,-3.5"
+        android:strokeWidth="2"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- Elemento pendiente -->
+    <path
+        android:pathData="M40,66a4,4 0,1 0,8 0a4,4 0,1 0,-8 0z"
+        android:strokeWidth="2"
+        android:strokeColor="#A5D6A7" />
+    <!-- Líneas de texto -->
+    <path
+        android:pathData="M53,42h14M53,54h14M53,66h10"
+        android:strokeWidth="4"
+        android:strokeColor="#A5D6A7"
+        android:strokeLineCap="round" />
 </vector>
