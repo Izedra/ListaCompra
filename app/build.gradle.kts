@@ -29,7 +29,7 @@ android {
         applicationId = "com.izedra.listacompra"
         minSdk = 34
         targetSdk = 36
-        // CI pasa un número creciente en cada compilación y el nombre de la etiqueta.
+        // CI pasa un número creciente y la versión X.Y.N de cada compilación.
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 2
         versionName = System.getenv("VERSION_NAME") ?: "0.2.0"
 
