@@ -43,10 +43,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -59,6 +62,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.izedra.listacompra.R
 import com.izedra.listacompra.data.ShoppingItem
 import com.izedra.listacompra.ui.theme.ListacompraTheme
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
@@ -248,7 +252,15 @@ private fun ItemDialog(
     val focusRequester = remember { FocusRequester() }
     val submit = { if (canSave) onConfirm(name, quantity!!) }
 
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    // El diálogo tiene su propia ventana: hay que esperar a que tenga el foco
+    // antes de pedirlo para el campo, o la petición se pierde.
+    val windowInfo = LocalWindowInfo.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(windowInfo) {
+        snapshotFlow { windowInfo.isWindowFocused }.first { it }
+        focusRequester.requestFocus()
+        keyboard?.show()
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
