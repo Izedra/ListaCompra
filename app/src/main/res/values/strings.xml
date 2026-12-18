@@ -14,4 +14,18 @@
     <string name="item_deleted">Artículo borrado</string>
     <string name="undo">Deshacer</string>
     <string name="quantity_format">×%1$d</string>
+    <string name="share_list">Compartir lista</string>
+    <string name="share_intro">Comparte esta lista para editarla desde varios dispositivos. Se sincroniza sola mientras la app está abierta.</string>
+    <string name="create_shared_list">Crear lista compartida</string>
+    <string name="join_intro">¿Ya tienes un código? Únete a esa lista. Los artículos de este dispositivo se sustituirán por los de la lista compartida.</string>
+    <string name="list_code">Código de la lista</string>
+    <string name="join_list">Unirse</string>
+    <string name="share_code_label">Código de esta lista:</string>
+    <string name="send_code">Enviar código</string>
+    <string name="share_message">Únete a mi lista de la compra en Listacompra con este código: %1$s</string>
+    <string name="leave_list">Dejar de compartir en este dispositivo</string>
+    <string name="sync_ok">Sincronizada</string>
+    <string name="sync_pending">Sincronizando…</string>
+    <string name="sync_error">Sin sincronizar: %1$s</string>
+    <string name="close">Cerrar</string>
 </resources>

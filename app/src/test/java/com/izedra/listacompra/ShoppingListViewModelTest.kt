@@ -21,13 +21,10 @@ import org.junit.Before
 import org.junit.Test
 
 private class FakeRepository : ShoppingRepository {
-    private var nextId = 1L
     override val items = MutableStateFlow<List<ShoppingItem>>(emptyList())
 
-    override suspend fun add(item: ShoppingItem): Long {
-        val id = if (item.id == 0L) nextId++ else item.id
-        items.value = items.value + item.copy(id = id)
-        return id
+    override suspend fun add(item: ShoppingItem) {
+        items.value = items.value + item
     }
     override suspend fun update(item: ShoppingItem) {
         items.value = items.value.map { if (it.id == item.id) item else it }

@@ -1,6 +1,6 @@
 # Listacompra
 
-App Android de lista de la compra, escrita en Kotlin con Jetpack Compose. Los datos se guardan solo en el dispositivo (Room / SQLite); no hay cuentas ni conexión a internet.
+App Android de lista de la compra, escrita en Kotlin con Jetpack Compose. Los datos se guardan en el dispositivo (Room / SQLite) y, si se comparte la lista, se sincronizan entre dispositivos a través de Supabase. No hay cuentas de usuario.
 
 ## Funciones
 
@@ -9,17 +9,36 @@ App Android de lista de la compra, escrita en Kotlin con Jetpack Compose. Los da
 - Editar un artículo tocándolo.
 - Borrar un artículo (papelera), con opción de **Deshacer**.
 - Borrar de una vez todos los comprados (icono de la barra superior).
+- Compartir la lista (icono de la barra superior): crea un código y envíalo. Quien lo introduzca verá y editará la misma lista, sincronizada cada pocos segundos mientras la app está abierta. Sin conexión se sigue usando y se sube al volver.
 
 ## Estructura
 
 ```
 app/src/main/java/com/izedra/listacompra/
-├── data/        Entidad, DAO, base de datos Room y repositorio
+├── data/        Entidad, DAO, base de datos Room, repositorio y fusión de cambios
+├── sync/        Cliente REST de Supabase y gestor de sincronización
 ├── ui/          ViewModel y pantalla en Compose
 ├── ui/theme/    Tema Material 3 (colores dinámicos en Android 12+)
 ├── ListacompraApp.kt   Crea la base de datos y el repositorio
 └── MainActivity.kt
 ```
+
+## Configurar la sincronización
+
+1. Crea un proyecto gratuito en [Supabase](https://supabase.com).
+2. En el editor SQL, ejecuta [`supabase/schema.sql`](supabase/schema.sql).
+3. En *Project Settings → API* copia la URL y la clave publicable (o la `anon`) y añádelas a `local.properties`:
+
+   ```properties
+   supabase.url=https://xxxx.supabase.co
+   supabase.key=sb_publishable_xxxx
+   ```
+
+   También se leen de las variables de entorno `SUPABASE_URL` y `SUPABASE_KEY`. Sin ellas la app funciona igual, pero sin el botón de compartir.
+
+Cada lista se identifica por un código aleatorio de 10 caracteres que la app envía en una cabecera; las políticas RLS solo dan acceso a las filas de ese código. Si hay dos cambios del mismo artículo, gana el más reciente.
+
+En el plan gratuito, Supabase pausa el proyecto tras una semana sin actividad; se reactiva desde su panel sin perder datos.
 
 ## Requisitos y compilación
 
