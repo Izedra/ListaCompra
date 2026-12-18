@@ -12,9 +12,10 @@ import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -46,6 +47,14 @@ fun SyncIconButton(state: SyncState, onClick: () -> Unit) {
     }
     IconButton(onClick = onClick) {
         Icon(icon, contentDescription = stringResource(R.string.share_list))
+    }
+}
+
+/** Botón de la barra flotante que abre el diálogo de compartir. */
+@Composable
+fun ShareIconButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.share_list))
     }
 }
 
@@ -105,15 +114,16 @@ fun ShareDialog(
                         onValueChange = { code = it.take(16) },
                         label = { Text(stringResource(R.string.list_code)) },
                         singleLine = true,
+                        shape = MaterialTheme.shapes.large,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedButton(
+                    FilledTonalButton(
                         onClick = { onJoin(code) },
                         enabled = !busy && code.isNotBlank(),
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(stringResource(R.string.join_list)) }
-                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
                     actionError?.let {
                         Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }

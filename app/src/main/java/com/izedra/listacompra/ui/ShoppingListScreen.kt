@@ -1,40 +1,52 @@
 package com.izedra.listacompra.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
@@ -96,7 +109,12 @@ fun ShoppingListScreen(viewModel: ShoppingListViewModel, syncViewModel: SyncView
             }
         },
         onClearPurchased = viewModel::clearPurchased,
-        extraActions = { SyncIconButton(syncState) { showShare = true } },
+        syncStatus = { SyncIconButton(syncState) { showShare = true } },
+        shareAction = if (syncState.available) {
+            { ShareIconButton { showShare = true } }
+        } else {
+            null
+        },
     )
 
     if (showShare) {
@@ -118,7 +136,7 @@ fun ShoppingListScreen(viewModel: ShoppingListViewModel, syncViewModel: SyncView
 /** Diálogo abierto: null = ninguno; item null = añadir; item no null = editar. */
 private data class DialogTarget(val item: ShoppingItem?)
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ShoppingListContent(
     state: ShoppingListUiState,
@@ -128,64 +146,89 @@ fun ShoppingListContent(
     onToggle: (ShoppingItem) -> Unit,
     onDelete: (ShoppingItem) -> Unit,
     onClearPurchased: () -> Unit,
-    extraActions: @Composable () -> Unit = {},
+    syncStatus: @Composable () -> Unit = {},
+    shareAction: (@Composable () -> Unit)? = null,
 ) {
     var dialog by remember { mutableStateOf<DialogTarget?>(null) }
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val hasPurchased = state.purchased.isNotEmpty()
 
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
+            LargeFlexibleTopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
-                actions = {
-                    extraActions()
-                    if (state.purchased.isNotEmpty()) {
-                        IconButton(onClick = onClearPurchased) {
-                            Icon(
-                                Icons.Filled.DeleteSweep,
-                                contentDescription = stringResource(R.string.clear_purchased),
-                            )
-                        }
-                    }
+                subtitle = if (!state.isLoading && state.pending.isNotEmpty()) {
+                    { Text(stringResource(R.string.pending_count, state.pending.size)) }
+                } else {
+                    null
                 },
+                actions = { syncStatus() },
+                scrollBehavior = scrollBehavior,
             )
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = { dialog = DialogTarget(null) }) {
-                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add_item))
-            }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
-        when {
-            state.isLoading -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) {
-                CircularProgressIndicator()
-            }
-            state.isEmpty -> Box(Modifier.fillMaxSize().padding(padding).padding(32.dp), Alignment.Center) {
-                Text(
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            when {
+                state.isLoading -> LoadingIndicator(Modifier.align(Alignment.Center))
+                state.isEmpty -> Text(
                     stringResource(R.string.empty_list),
                     style = MaterialTheme.typography.bodyLarge,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.Center).padding(32.dp),
                 )
-            }
-            else -> LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(bottom = 88.dp),
-            ) {
-                if (state.pending.isNotEmpty()) {
-                    item(key = "header_pending") {
-                        SectionHeader(stringResource(R.string.pending_header, state.pending.size))
+                else -> LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 120.dp),
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                ) {
+                    if (state.pending.isNotEmpty()) {
+                        item(key = "header_pending") {
+                            SectionHeader(stringResource(R.string.pending_header, state.pending.size))
+                        }
+                        itemsIndexed(state.pending, key = { _, it -> it.id }) { index, item ->
+                            ShoppingItemRow(
+                                item, index, state.pending.size, onToggle,
+                                { dialog = DialogTarget(item) }, onDelete, Modifier.animateItem(),
+                            )
+                        }
                     }
-                    items(state.pending, key = { it.id }) { item ->
-                        ShoppingItemRow(item, onToggle, { dialog = DialogTarget(item) }, onDelete)
+                    if (hasPurchased) {
+                        item(key = "header_purchased") {
+                            SectionHeader(stringResource(R.string.purchased_header, state.purchased.size))
+                        }
+                        itemsIndexed(state.purchased, key = { _, it -> it.id }) { index, item ->
+                            ShoppingItemRow(
+                                item, index, state.purchased.size, onToggle,
+                                { dialog = DialogTarget(item) }, onDelete, Modifier.animateItem(),
+                            )
+                        }
                     }
                 }
-                if (state.purchased.isNotEmpty()) {
-                    item(key = "header_purchased") {
-                        SectionHeader(stringResource(R.string.purchased_header, state.purchased.size))
+            }
+
+            HorizontalFloatingToolbar(
+                expanded = shareAction != null || hasPurchased,
+                floatingActionButton = {
+                    FloatingToolbarDefaults.StandardFloatingActionButton(
+                        onClick = { dialog = DialogTarget(null) },
+                    ) {
+                        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add_item))
                     }
-                    items(state.purchased, key = { it.id }) { item ->
-                        ShoppingItemRow(item, onToggle, { dialog = DialogTarget(item) }, onDelete)
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp)
+                    .offset(y = -FloatingToolbarDefaults.ScreenOffset),
+            ) {
+                shareAction?.invoke()
+                if (hasPurchased) {
+                    Button(onClick = onClearPurchased) {
+                        Icon(Icons.Filled.ClearAll, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.clear_purchased))
                     }
                 }
             }
@@ -213,51 +256,64 @@ private fun SectionHeader(text: String) {
         text = text,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+        modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 16.dp, bottom = 8.dp),
     )
 }
 
 @Composable
 private fun ShoppingItemRow(
     item: ShoppingItem,
+    index: Int,
+    count: Int,
     onToggle: (ShoppingItem) -> Unit,
     onClick: () -> Unit,
     onDelete: (ShoppingItem) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Column {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+    SegmentedListItem(
+        onClick = onClick,
+        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+        modifier = modifier,
+        leadingContent = {
             Checkbox(checked = item.purchased, onCheckedChange = { onToggle(item) })
-            Text(
-                text = item.name,
-                style = MaterialTheme.typography.bodyLarge,
-                textDecoration = if (item.purchased) TextDecoration.LineThrough else null,
-                color = if (item.purchased) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                modifier = Modifier.weight(1f),
-            )
-            if (item.quantity > 1) {
-                Text(
-                    text = stringResource(R.string.quantity_format, item.quantity),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+        },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (item.quantity > 1) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.tertiaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.quantity_format, item.quantity),
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+                IconButton(onClick = { onDelete(item) }) {
+                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.delete))
+                }
             }
-            IconButton(onClick = { onDelete(item) }) {
-                Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.delete))
-            }
-        }
-        HorizontalDivider()
+        },
+    ) {
+        Text(
+            text = item.name,
+            style = MaterialTheme.typography.bodyLarge,
+            textDecoration = if (item.purchased) TextDecoration.LineThrough else null,
+            color = if (item.purchased) {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+        )
     }
 }
+
+// Esquinas del grupo de botones unidos: redondas por fuera y estrechas por dentro.
+private val LeadingShape = RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp, topEnd = 8.dp, bottomEnd = 8.dp)
+private val TrailingShape = RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 28.dp, bottomEnd = 28.dp)
 
 @Composable
 private fun ItemDialog(
@@ -286,6 +342,7 @@ private fun ItemDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Filled.ShoppingCart, contentDescription = null) },
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -299,6 +356,7 @@ private fun ItemDialog(
                         imeAction = ImeAction.Done,
                     ),
                     keyboardActions = KeyboardActions(onDone = { submit() }),
+                    shape = MaterialTheme.shapes.large,
                     modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
                 )
                 OutlinedTextField(
@@ -312,15 +370,29 @@ private fun ItemDialog(
                         imeAction = ImeAction.Done,
                     ),
                     keyboardActions = KeyboardActions(onDone = { submit() }),
+                    shape = MaterialTheme.shapes.large,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
         },
+        // Cancelar y Guardar como grupo de botones unidos.
         confirmButton = {
-            TextButton(onClick = submit, enabled = canSave) { Text(stringResource(R.string.save)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                FilledTonalButton(
+                    onClick = onDismiss,
+                    shape = LeadingShape,
+                    modifier = Modifier.weight(1f),
+                ) { Text(stringResource(R.string.cancel)) }
+                Button(
+                    onClick = submit,
+                    enabled = canSave,
+                    shape = TrailingShape,
+                    modifier = Modifier.weight(1f),
+                ) { Text(stringResource(R.string.save)) }
+            }
         },
     )
 }
