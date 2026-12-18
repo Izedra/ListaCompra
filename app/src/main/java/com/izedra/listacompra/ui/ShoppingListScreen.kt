@@ -111,7 +111,10 @@ fun ShoppingListScreen(viewModel: ShoppingListViewModel, syncViewModel: SyncView
         onClearPurchased = viewModel::clearPurchased,
         syncStatus = { SyncIconButton(syncState) { showShare = true } },
         shareAction = if (syncState.available) {
-            { ShareIconButton { showShare = true } }
+            {
+                ShareIconButton { showShare = true }
+                if (syncState.code != null) SyncNowButton(syncState.syncing, syncViewModel::syncNow)
+            }
         } else {
             null
         },
@@ -185,10 +188,14 @@ fun ShoppingListContent(
                     verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
                 ) {
                     if (state.pending.isNotEmpty()) {
-                        item(key = "header_pending") {
+                        item(key = "header_pending", contentType = "header") {
                             SectionHeader(stringResource(R.string.pending_header, state.pending.size))
                         }
-                        itemsIndexed(state.pending, key = { _, it -> it.id }) { index, item ->
+                        itemsIndexed(
+                            state.pending,
+                            key = { _, it -> it.id },
+                            contentType = { _, _ -> "item" },
+                        ) { index, item ->
                             ShoppingItemRow(
                                 item, index, state.pending.size, onToggle,
                                 { dialog = DialogTarget(item) }, onDelete, Modifier.animateItem(),
@@ -196,10 +203,14 @@ fun ShoppingListContent(
                         }
                     }
                     if (hasPurchased) {
-                        item(key = "header_purchased") {
+                        item(key = "header_purchased", contentType = "header") {
                             SectionHeader(stringResource(R.string.purchased_header, state.purchased.size))
                         }
-                        itemsIndexed(state.purchased, key = { _, it -> it.id }) { index, item ->
+                        itemsIndexed(
+                            state.purchased,
+                            key = { _, it -> it.id },
+                            contentType = { _, _ -> "item" },
+                        ) { index, item ->
                             ShoppingItemRow(
                                 item, index, state.purchased.size, onToggle,
                                 { dialog = DialogTarget(item) }, onDelete, Modifier.animateItem(),

@@ -12,12 +12,11 @@ interface ShoppingRepository {
 
 /**
  * Guarda en Room. Si la lista está compartida, marca los cambios para subirlos
- * y avisa a la sincronización con [onLocalChange].
+ * en la próxima sincronización.
  */
 class RoomShoppingRepository(
     private val dao: ShoppingItemDao,
     private val isShared: () -> Boolean = { false },
-    private val onLocalChange: () -> Unit = {},
 ) : ShoppingRepository {
     override val items: Flow<List<ShoppingItem>> = dao.observeAll()
 
@@ -27,17 +26,14 @@ class RoomShoppingRepository(
 
     override suspend fun delete(item: ShoppingItem) {
         if (isShared()) dao.markDeleted(item.id, now()) else dao.deleteById(item.id)
-        onLocalChange()
     }
 
     override suspend fun deletePurchased() {
         if (isShared()) dao.markPurchasedDeleted(now()) else dao.deletePurchased()
-        onLocalChange()
     }
 
     private suspend fun save(item: ShoppingItem) {
         dao.upsert(item.copy(updatedAt = now(), deleted = false, dirty = isShared()))
-        onLocalChange()
     }
 
     private fun now() = System.currentTimeMillis()

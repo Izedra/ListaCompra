@@ -2,14 +2,12 @@ package com.izedra.listacompra.sync
 
 import android.content.SharedPreferences
 import com.izedra.listacompra.data.ShoppingItemDao
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withTimeoutOrNull
 import java.security.SecureRandom
 
 data class SyncState(
@@ -23,9 +21,9 @@ data class SyncState(
 )
 
 /**
- * Mantiene la lista local sincronizada con el servidor mientras la app está visible:
- * sube los cambios pendientes y luego descarga el estado del servidor, cada pocos
- * segundos y justo después de cada cambio local.
+ * Sincroniza la lista local con el servidor bajo demanda: al traer la app a primer
+ * plano y cuando el usuario pulsa «Sincronizar». Sube los cambios pendientes y luego
+ * descarga el estado del servidor.
  */
 class SyncManager(
     private val dao: ShoppingItemDao,
@@ -37,23 +35,9 @@ class SyncManager(
     )
     val state: StateFlow<SyncState> = _state.asStateFlow()
 
-    private val wakeUp = Channel<Unit>(Channel.CONFLATED)
     private val mutex = Mutex()
 
     val isShared: Boolean get() = _state.value.code != null
-
-    /** Pide una sincronización inmediata (tras un cambio local). */
-    fun requestSync() {
-        wakeUp.trySend(Unit)
-    }
-
-    /** Bucle de sincronización. Llamar mientras la app está en primer plano; se cancela al salir. */
-    suspend fun runWhileVisible() {
-        while (true) {
-            syncNow()
-            withTimeoutOrNull(POLL_INTERVAL_MS) { wakeUp.receive() }
-        }
-    }
 
     /** Crea una lista compartida nueva con los artículos actuales. */
     suspend fun createSharedList(): Result<String> = mutex.withLock {
@@ -87,7 +71,8 @@ class SyncManager(
         dao.purgeAllDeleted()
     }
 
-    private suspend fun syncNow() = mutex.withLock {
+    /** Sube los cambios pendientes y descarga el estado del servidor. */
+    suspend fun syncNow() = mutex.withLock {
         val api = remote ?: return@withLock
         val code = _state.value.code ?: return@withLock
         _state.update { it.copy(syncing = true) }
@@ -122,7 +107,6 @@ class SyncManager(
 
     companion object {
         private const val KEY_CODE = "list_code"
-        private const val POLL_INTERVAL_MS = 5_000L
         private const val CODE_LENGTH = 10
         /** Sin caracteres que se confundan (0/O, 1/I/L). */
         private const val ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
