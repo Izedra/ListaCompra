@@ -61,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
@@ -79,11 +80,17 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
-fun ShoppingListScreen(viewModel: ShoppingListViewModel, syncViewModel: SyncViewModel) {
+fun ShoppingListScreen(
+    viewModel: ShoppingListViewModel,
+    syncViewModel: SyncViewModel,
+    updateViewModel: UpdateViewModel,
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val syncState by syncViewModel.state.collectAsStateWithLifecycle()
     val syncBusy by syncViewModel.busy.collectAsStateWithLifecycle()
     val syncError by syncViewModel.actionError.collectAsStateWithLifecycle()
+    val updateState by updateViewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     var showShare by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -132,6 +139,21 @@ fun ShoppingListScreen(viewModel: ShoppingListViewModel, syncViewModel: SyncView
                 showShare = false
                 syncViewModel.clearActionError()
             },
+        )
+    }
+
+    updateState?.let { update ->
+        UpdateDialog(
+            state = update,
+            onUpdate = {
+                // Sin permiso, se abre el ajuste; al volver, se pulsa otra vez «Actualizar».
+                if (updateViewModel.canInstall()) {
+                    updateViewModel.install()
+                } else {
+                    context.startActivity(updateViewModel.permissionIntent())
+                }
+            },
+            onDismiss = updateViewModel::dismiss,
         )
     }
 }
