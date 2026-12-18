@@ -11,6 +11,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.izedra.listacompra.ui.ShoppingListScreen
 import com.izedra.listacompra.ui.ShoppingListViewModel
 import com.izedra.listacompra.ui.SyncViewModel
+import com.izedra.listacompra.ui.UpdateViewModel
+import com.izedra.listacompra.update.UpdateInstaller
 import com.izedra.listacompra.ui.theme.ListacompraTheme
 import kotlinx.coroutines.launch
 
@@ -23,6 +25,9 @@ class MainActivity : ComponentActivity() {
     private val syncViewModel: SyncViewModel by viewModels {
         SyncViewModel.factory(app.syncManager)
     }
+    private val updateViewModel: UpdateViewModel by viewModels {
+        UpdateViewModel.factory(UpdateInstaller(applicationContext), BuildConfig.VERSION_NAME)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,7 +38,7 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             ListacompraTheme {
-                ShoppingListScreen(viewModel, syncViewModel)
+                ShoppingListScreen(viewModel, syncViewModel, updateViewModel)
             }
         }
     }

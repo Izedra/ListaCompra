@@ -30,4 +30,9 @@
     <string name="sync_error">Sin sincronizar: %1$s</string>
     <string name="sync_now">Sincronizar</string>
     <string name="close">Cerrar</string>
+    <string name="update_title">Nueva versión disponible</string>
+    <string name="update_message">Hay una versión nueva (%1$s). Se descargará e instalará encima de la actual, sin perder tu lista.</string>
+    <string name="update_now">Actualizar</string>
+    <string name="update_later">Más tarde</string>
+    <string name="update_failed">No se pudo actualizar: %1$s</string>
 </resources>

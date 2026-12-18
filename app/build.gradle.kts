@@ -15,6 +15,11 @@ val localProps = Properties().apply {
 fun syncConfig(prop: String, env: String): String =
     localProps.getProperty(prop) ?: System.getenv(env) ?: ""
 
+// Firma fija: CI deja el keystore en KEYSTORE_FILE (con KEYSTORE_PASSWORD, KEY_ALIAS y
+// KEY_PASSWORD). Así todas las versiones llevan la misma firma y se actualizan encima
+// de la anterior. Sin él (compilación local) se usa la clave debug de siempre.
+val keystoreFile = System.getenv("KEYSTORE_FILE")?.let { file(it) }?.takeIf { it.exists() }
+
 android {
     namespace = "com.izedra.listacompra"
     compileSdk = 37
@@ -24,14 +29,29 @@ android {
         applicationId = "com.izedra.listacompra"
         minSdk = 34
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        // CI pasa un número creciente en cada compilación y el nombre de la etiqueta.
+        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 2
+        versionName = System.getenv("VERSION_NAME") ?: "0.2.0"
 
         buildConfigField("String", "SUPABASE_URL", "\"${syncConfig("supabase.url", "SUPABASE_URL")}\"")
         buildConfigField("String", "SUPABASE_KEY", "\"${syncConfig("supabase.key", "SUPABASE_KEY")}\"")
     }
 
+    signingConfigs {
+        if (keystoreFile != null) {
+            create("fija") {
+                storeFile = keystoreFile
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            if (keystoreFile != null) signingConfig = signingConfigs.getByName("fija")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
