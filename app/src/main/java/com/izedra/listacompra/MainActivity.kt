@@ -27,9 +27,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        // Sincroniza solo mientras la app está visible.
+        // Sincroniza cada vez que la app pasa a primer plano.
         lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) { app.syncManager.runWhileVisible() }
+            repeatOnLifecycle(Lifecycle.State.STARTED) { app.syncManager.syncNow() }
         }
         setContent {
             ListacompraTheme {

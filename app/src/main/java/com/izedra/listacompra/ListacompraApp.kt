@@ -24,7 +24,6 @@ class ListacompraApp : Application() {
         RoomShoppingRepository(
             dao = database.shoppingItemDao(),
             isShared = { syncManager.isShared },
-            onLocalChange = { syncManager.requestSync() },
         )
     }
 }

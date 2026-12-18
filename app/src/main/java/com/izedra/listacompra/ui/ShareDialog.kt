@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDone
@@ -12,10 +13,12 @@ import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -55,6 +58,19 @@ fun SyncIconButton(state: SyncState, onClick: () -> Unit) {
 fun ShareIconButton(onClick: () -> Unit) {
     IconButton(onClick = onClick) {
         Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.share_list))
+    }
+}
+
+/** Botón de la barra flotante que sincroniza la lista compartida a petición del usuario. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun SyncNowButton(syncing: Boolean, onClick: () -> Unit) {
+    IconButton(onClick = onClick, enabled = !syncing) {
+        if (syncing) {
+            LoadingIndicator(Modifier.size(24.dp))
+        } else {
+            Icon(Icons.Filled.Sync, contentDescription = stringResource(R.string.sync_now))
+        }
     }
 }
 

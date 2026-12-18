@@ -25,6 +25,11 @@ class SyncViewModel(private val syncManager: SyncManager) : ViewModel() {
 
     fun joinSharedList(code: String) = launchAction { syncManager.joinSharedList(code) }
 
+    /** Sincronización pedida por el usuario con el botón «Sincronizar». */
+    fun syncNow() {
+        viewModelScope.launch { syncManager.syncNow() }
+    }
+
     fun leaveSharedList() {
         viewModelScope.launch { syncManager.leaveSharedList() }
     }
@@ -39,7 +44,6 @@ class SyncViewModel(private val syncManager: SyncManager) : ViewModel() {
             _busy.value = true
             _actionError.value = action().exceptionOrNull()?.let { it.message ?: it.toString() }
             _busy.value = false
-            syncManager.requestSync()
         }
     }
 

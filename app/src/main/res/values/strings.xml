@@ -16,7 +16,7 @@
     <string name="undo">Deshacer</string>
     <string name="quantity_format">×%1$d</string>
     <string name="share_list">Compartir lista</string>
-    <string name="share_intro">Comparte esta lista para editarla desde varios dispositivos. Se sincroniza sola mientras la app está abierta.</string>
+    <string name="share_intro">Comparte esta lista para editarla desde varios dispositivos. Se sincroniza al abrir la app y al pulsar «Sincronizar».</string>
     <string name="create_shared_list">Crear lista compartida</string>
     <string name="join_intro">¿Ya tienes un código? Únete a esa lista. Los artículos de este dispositivo se sustituirán por los de la lista compartida.</string>
     <string name="list_code">Código de la lista</string>
@@ -28,5 +28,6 @@
     <string name="sync_ok">Sincronizada</string>
     <string name="sync_pending">Sincronizando…</string>
     <string name="sync_error">Sin sincronizar: %1$s</string>
+    <string name="sync_now">Sincronizar</string>
     <string name="close">Cerrar</string>
 </resources>
