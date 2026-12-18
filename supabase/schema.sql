@@ -24,7 +24,9 @@ create index if not exists items_list_code_idx on public.items (list_code);
 
 -- Código de la lista enviado por la app.
 create or replace function public.request_list_code() returns text
-language sql stable as $$
+language sql stable
+set search_path = ''
+as $$
     select current_setting('request.headers', true)::json ->> 'x-list-code'
 $$;
 
@@ -48,7 +50,9 @@ grant select, insert, update, delete on public.items to anon;
 
 -- Gana el cambio más reciente: se ignora una actualización más antigua que la guardada.
 create or replace function public.items_ultimo_gana() returns trigger
-language plpgsql as $$
+language plpgsql
+set search_path = ''
+as $$
 begin
     if new.updated_at < old.updated_at then
         return null;
