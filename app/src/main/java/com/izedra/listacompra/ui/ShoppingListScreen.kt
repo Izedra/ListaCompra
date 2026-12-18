@@ -66,8 +66,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
-fun ShoppingListScreen(viewModel: ShoppingListViewModel) {
+fun ShoppingListScreen(viewModel: ShoppingListViewModel, syncViewModel: SyncViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val syncState by syncViewModel.state.collectAsStateWithLifecycle()
+    val syncBusy by syncViewModel.busy.collectAsStateWithLifecycle()
+    val syncError by syncViewModel.actionError.collectAsStateWithLifecycle()
+    var showShare by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val deletedMessage = stringResource(R.string.item_deleted)
@@ -92,7 +96,23 @@ fun ShoppingListScreen(viewModel: ShoppingListViewModel) {
             }
         },
         onClearPurchased = viewModel::clearPurchased,
+        extraActions = { SyncIconButton(syncState) { showShare = true } },
     )
+
+    if (showShare) {
+        ShareDialog(
+            state = syncState,
+            busy = syncBusy,
+            actionError = syncError,
+            onCreate = syncViewModel::createSharedList,
+            onJoin = syncViewModel::joinSharedList,
+            onLeave = syncViewModel::leaveSharedList,
+            onDismiss = {
+                showShare = false
+                syncViewModel.clearActionError()
+            },
+        )
+    }
 }
 
 /** Diálogo abierto: null = ninguno; item null = añadir; item no null = editar. */
@@ -108,6 +128,7 @@ fun ShoppingListContent(
     onToggle: (ShoppingItem) -> Unit,
     onDelete: (ShoppingItem) -> Unit,
     onClearPurchased: () -> Unit,
+    extraActions: @Composable () -> Unit = {},
 ) {
     var dialog by remember { mutableStateOf<DialogTarget?>(null) }
 
@@ -116,6 +137,7 @@ fun ShoppingListContent(
             TopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
                 actions = {
+                    extraActions()
                     if (state.purchased.isNotEmpty()) {
                         IconButton(onClick = onClearPurchased) {
                             Icon(
@@ -310,10 +332,10 @@ private fun ShoppingListPreview() {
         ShoppingListContent(
             state = ShoppingListUiState(
                 pending = listOf(
-                    ShoppingItem(id = 1, name = "Leche", quantity = 2),
-                    ShoppingItem(id = 2, name = "Pan"),
+                    ShoppingItem(id = "1", name = "Leche", quantity = 2),
+                    ShoppingItem(id = "2", name = "Pan"),
                 ),
-                purchased = listOf(ShoppingItem(id = 3, name = "Huevos", quantity = 12, purchased = true)),
+                purchased = listOf(ShoppingItem(id = "3", name = "Huevos", quantity = 12, purchased = true)),
                 isLoading = false,
             ),
             snackbarHostState = remember { SnackbarHostState() },
