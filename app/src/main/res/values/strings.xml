@@ -9,6 +9,7 @@
     <string name="delete">Borrar</string>
     <string name="clear_purchased">Borrar comprados</string>
     <string name="empty_list">Tu lista está vacía.\nPulsa + para añadir un artículo.</string>
+    <string name="pending_count">%1$d por comprar</string>
     <string name="pending_header">Por comprar (%1$d)</string>
     <string name="purchased_header">Comprado (%1$d)</string>
     <string name="item_deleted">Artículo borrado</string>
