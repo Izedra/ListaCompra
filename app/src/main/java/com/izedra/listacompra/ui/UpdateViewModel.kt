@@ -28,12 +28,19 @@ class UpdateViewModel(
     private val _state = MutableStateFlow<UpdateUiState?>(null)
     val state: StateFlow<UpdateUiState?> = _state.asStateFlow()
 
-    init {
-        // Una comprobación por arranque; sin conexión simplemente no se avisa.
+    private var checking = false
+
+    /**
+     * Busca una versión nueva cada vez que se vuelve a la app (también tras «Más tarde»);
+     * sin conexión simplemente no avisa.
+     */
+    fun check() {
+        if (checking || _state.value != null) return
+        checking = true
         viewModelScope.launch {
-            runCatching { checker.newerThan(currentVersion) }
-                .getOrNull()
-                ?.let { _state.value = UpdateUiState(it) }
+            val release = runCatching { checker.newerThan(currentVersion) }.getOrNull()
+            checking = false
+            if (release != null) _state.value = UpdateUiState(release)
         }
     }
 
