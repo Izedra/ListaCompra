@@ -9,7 +9,8 @@ App Android de lista de la compra, escrita en Kotlin con Jetpack Compose. Los da
 - Marcar y desmarcar como comprado (casilla). Los comprados bajan a su propia sección, tachados.
 - Editar un artículo tocándolo.
 - Borrar un artículo (papelera), con opción de **Deshacer**.
-- Borrar de una vez todos los comprados (icono de la barra superior).
+- Borrar de una vez todos los comprados (botón junto a la cabecera «Comprado»).
+- En una lista compartida, deslizar hacia abajo sincroniza.
 - Compartir la lista abierta (icono de la barra superior): crea un código y envíalo. Las demás listas siguen siendo privadas. Quien lo introduzca verá y editará la misma lista, sincronizada cada pocos segundos mientras la app está abierta. Sin conexión se sigue usando y se sube al volver.
 
 ## Estructura

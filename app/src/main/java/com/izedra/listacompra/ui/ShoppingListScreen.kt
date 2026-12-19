@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -39,8 +39,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FloatingToolbarDefaults
-import androidx.compose.material3.HorizontalFloatingToolbar
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
@@ -56,6 +55,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -150,7 +151,6 @@ private fun ListsScreen(
     val syncState by syncViewModel.state.collectAsStateWithLifecycle()
     val syncBusy by syncViewModel.busy.collectAsStateWithLifecycle()
     val syncError by syncViewModel.actionError.collectAsStateWithLifecycle()
-    val currentState by remember(current.id) { viewModel.uiState(current.id) }.collectAsStateWithLifecycle()
     val tabs = listsState.tabs
 
     var itemDialog by remember { mutableStateOf<DialogTarget?>(null) }
@@ -189,7 +189,6 @@ private fun ListsScreen(
             if (result == SnackbarResult.ActionPerformed) viewModel.restoreItem(item)
         }
     }
-    val hasPurchased = currentState.purchased.isNotEmpty()
     val shareAvailable = syncState.available
 
     Scaffold(
@@ -228,8 +227,19 @@ private fun ListsScreen(
             }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        floatingActionButton = {
+            FloatingActionButton(onClick = { itemDialog = DialogTarget(null) }) {
+                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add_item))
+            }
+        },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        // Deslizar hacia abajo sincroniza, solo en las listas compartidas.
+        PullToRefreshBox(
+            isRefreshing = syncState.syncing,
+            onRefresh = syncViewModel::syncNow,
+            enabled = shareAvailable && current.isShared,
+            modifier = Modifier.fillMaxSize().padding(padding),
+        ) {
             HorizontalPager(
                 state = pagerState,
                 key = { page -> tabs.getOrNull(page)?.list?.id ?: page },
@@ -242,34 +252,8 @@ private fun ListsScreen(
                     onToggle = viewModel::togglePurchased,
                     onEdit = { itemDialog = DialogTarget(it) },
                     onDelete = onDelete,
+                    onClearPurchased = { viewModel.clearPurchased(listId) },
                 )
-            }
-
-            HorizontalFloatingToolbar(
-                expanded = shareAvailable || hasPurchased,
-                floatingActionButton = {
-                    FloatingToolbarDefaults.StandardFloatingActionButton(
-                        onClick = { itemDialog = DialogTarget(null) },
-                    ) {
-                        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add_item))
-                    }
-                },
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 16.dp)
-                    .offset(y = -FloatingToolbarDefaults.ScreenOffset),
-            ) {
-                if (shareAvailable) {
-                    ShareIconButton { showShare = true }
-                    if (current.isShared) SyncNowButton(syncState.syncing, syncViewModel::syncNow)
-                }
-                if (hasPurchased) {
-                    Button(onClick = { viewModel.clearPurchased(current.id) }) {
-                        Icon(Icons.Filled.ClearAll, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.clear_purchased))
-                    }
-                }
             }
         }
     }
@@ -301,6 +285,7 @@ private fun ListsScreen(
             actionError = syncError,
             onShare = { syncViewModel.shareList(current.id) },
             onStopSharing = { syncViewModel.stopSharing(current.id) },
+            onSyncNow = syncViewModel::syncNow,
             onLeave = {
                 close()
                 listDialog = ListDialog.Remove(current)
@@ -416,20 +401,28 @@ fun ShoppingListContent(
     onToggle: (ShoppingItem) -> Unit,
     onEdit: (ShoppingItem) -> Unit,
     onDelete: (ShoppingItem) -> Unit,
+    onClearPurchased: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
         when {
             state.isLoading -> LoadingIndicator(Modifier.align(Alignment.Center))
-            state.isEmpty -> Text(
-                stringResource(R.string.empty_list),
-                style = MaterialTheme.typography.bodyLarge,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.align(Alignment.Center).padding(32.dp),
-            )
+            // En una lista desplazable, para que también se pueda deslizar y sincronizar.
+            state.isEmpty -> LazyColumn(Modifier.fillMaxSize()) {
+                item {
+                    Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            stringResource(R.string.empty_list),
+                            style = MaterialTheme.typography.bodyLarge,
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(32.dp),
+                        )
+                    }
+                }
+            }
             else -> LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 120.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
             ) {
                 if (state.pending.isNotEmpty()) {
@@ -449,7 +442,13 @@ fun ShoppingListContent(
                 }
                 if (state.purchased.isNotEmpty()) {
                     item(key = "header_purchased", contentType = "header") {
-                        SectionHeader(stringResource(R.string.purchased_header, state.purchased.size))
+                        SectionHeader(stringResource(R.string.purchased_header, state.purchased.size)) {
+                            TextButton(onClick = onClearPurchased) {
+                                Icon(Icons.Filled.ClearAll, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.clear_purchased))
+                            }
+                        }
                     }
                     itemsIndexed(
                         state.purchased,
@@ -468,13 +467,19 @@ fun ShoppingListContent(
 }
 
 @Composable
-private fun SectionHeader(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 16.dp, bottom = 8.dp),
-    )
+private fun SectionHeader(text: String, action: @Composable () -> Unit = {}) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(start = 8.dp, top = 8.dp).heightIn(min = 48.dp),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f),
+        )
+        action()
+    }
 }
 
 @Composable
@@ -630,6 +635,7 @@ private fun ShoppingListPreview() {
             onToggle = {},
             onEdit = {},
             onDelete = {},
+            onClearPurchased = {},
         )
     }
 }

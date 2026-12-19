@@ -46,31 +46,11 @@ fun SyncIconButton(state: SyncState, list: ShoppingList?, onClick: () -> Unit) {
     }
 }
 
-/** Botón de la barra flotante que abre el diálogo de compartir. */
-@Composable
-fun ShareIconButton(onClick: () -> Unit) {
-    IconButton(onClick = onClick) {
-        Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.share_list))
-    }
-}
-
-/** Botón de la barra flotante que sincroniza la lista compartida a petición del usuario. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-fun SyncNowButton(syncing: Boolean, onClick: () -> Unit) {
-    IconButton(onClick = onClick, enabled = !syncing) {
-        if (syncing) {
-            LoadingIndicator(Modifier.size(24.dp))
-        } else {
-            Icon(Icons.Filled.Sync, contentDescription = stringResource(R.string.sync_now))
-        }
-    }
-}
-
 /**
  * Compartir la lista abierta. Una lista propia sin compartir ofrece compartirla; una
  * compartida muestra su código. Desde una lista ajena se puede salir de ella.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ShareDialog(
     list: ShoppingList,
@@ -79,6 +59,7 @@ fun ShareDialog(
     actionError: String?,
     onShare: () -> Unit,
     onStopSharing: () -> Unit,
+    onSyncNow: () -> Unit,
     onLeave: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -104,6 +85,9 @@ fun ShareDialog(
                         color = if (state.error != null) MaterialTheme.colorScheme.error
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    OutlinedButton(onClick = onSyncNow, enabled = !state.syncing, modifier = Modifier.fillMaxWidth()) {
+                        if (state.syncing) LoadingIndicator(Modifier.size(24.dp)) else Text(stringResource(R.string.sync_now))
+                    }
                     val shareText = stringResource(R.string.share_message, formatCode(shared))
                     Button(
                         onClick = {
