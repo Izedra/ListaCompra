@@ -1,5 +1,7 @@
 package com.izedra.listacompra.ui
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,11 +10,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -21,11 +28,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -33,11 +43,11 @@ import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarDuration
@@ -46,13 +56,13 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -60,7 +70,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -75,71 +84,28 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.izedra.listacompra.R
 import com.izedra.listacompra.data.ShoppingItem
+import com.izedra.listacompra.data.ShoppingList
 import com.izedra.listacompra.ui.theme.ListacompraTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ShoppingListScreen(
     viewModel: ShoppingListViewModel,
+    listsViewModel: ListsViewModel,
     syncViewModel: SyncViewModel,
     updateViewModel: UpdateViewModel,
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val syncState by syncViewModel.state.collectAsStateWithLifecycle()
-    val syncBusy by syncViewModel.busy.collectAsStateWithLifecycle()
-    val syncError by syncViewModel.actionError.collectAsStateWithLifecycle()
+    val listsState by listsViewModel.uiState.collectAsStateWithLifecycle()
     val updateState by updateViewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var showShare by rememberSaveable { mutableStateOf(false) }
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val deletedMessage = stringResource(R.string.item_deleted)
-    val undoLabel = stringResource(R.string.undo)
 
-    ShoppingListContent(
-        state = state,
-        snackbarHostState = snackbarHostState,
-        onAdd = viewModel::addItem,
-        onEdit = viewModel::editItem,
-        onToggle = viewModel::togglePurchased,
-        onDelete = { item ->
-            viewModel.deleteItem(item)
-            scope.launch {
-                snackbarHostState.currentSnackbarData?.dismiss()
-                val result = snackbarHostState.showSnackbar(
-                    message = deletedMessage,
-                    actionLabel = undoLabel,
-                    duration = SnackbarDuration.Short,
-                )
-                if (result == SnackbarResult.ActionPerformed) viewModel.restoreItem(item)
-            }
-        },
-        onClearPurchased = viewModel::clearPurchased,
-        syncStatus = { SyncIconButton(syncState) { showShare = true } },
-        shareAction = if (syncState.available) {
-            {
-                ShareIconButton { showShare = true }
-                if (syncState.code != null) SyncNowButton(syncState.syncing, syncViewModel::syncNow)
-            }
-        } else {
-            null
-        },
-    )
-
-    if (showShare) {
-        ShareDialog(
-            state = syncState,
-            busy = syncBusy,
-            actionError = syncError,
-            onCreate = syncViewModel::createSharedList,
-            onJoin = syncViewModel::joinSharedList,
-            onLeave = syncViewModel::leaveSharedList,
-            onDismiss = {
-                showShare = false
-                syncViewModel.clearActionError()
-            },
-        )
+    val current = listsState.selected
+    if (listsState.isLoading || current == null) {
+        Box(Modifier.fillMaxSize()) { LoadingIndicator(Modifier.align(Alignment.Center)) }
+    } else {
+        ListsScreen(listsState, current, viewModel, listsViewModel, syncViewModel)
     }
 
     updateState?.let { update ->
@@ -161,92 +127,129 @@ fun ShoppingListScreen(
 /** Diálogo abierto: null = ninguno; item null = añadir; item no null = editar. */
 private data class DialogTarget(val item: ShoppingItem?)
 
+/** Diálogos de gestión de listas. */
+private sealed interface ListDialog {
+    data object Add : ListDialog
+    data class Rename(val list: ShoppingList) : ListDialog
+    data class Remove(val list: ShoppingList) : ListDialog
+}
+
+/**
+ * Pestañas arriba, una por lista y «+» al final, y debajo la lista abierta. Se cambia
+ * de lista tocando su pestaña o deslizando. La barra flotante actúa sobre la lista abierta.
+ */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun ShoppingListContent(
-    state: ShoppingListUiState,
-    snackbarHostState: SnackbarHostState,
-    onAdd: (String, Int) -> Boolean,
-    onEdit: (ShoppingItem, String, Int) -> Boolean,
-    onToggle: (ShoppingItem) -> Unit,
-    onDelete: (ShoppingItem) -> Unit,
-    onClearPurchased: () -> Unit,
-    syncStatus: @Composable () -> Unit = {},
-    shareAction: (@Composable () -> Unit)? = null,
+private fun ListsScreen(
+    listsState: ListsUiState,
+    current: ShoppingList,
+    viewModel: ShoppingListViewModel,
+    listsViewModel: ListsViewModel,
+    syncViewModel: SyncViewModel,
 ) {
-    var dialog by remember { mutableStateOf<DialogTarget?>(null) }
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val hasPurchased = state.purchased.isNotEmpty()
+    val syncState by syncViewModel.state.collectAsStateWithLifecycle()
+    val syncBusy by syncViewModel.busy.collectAsStateWithLifecycle()
+    val syncError by syncViewModel.actionError.collectAsStateWithLifecycle()
+    val currentState by remember(current.id) { viewModel.uiState(current.id) }.collectAsStateWithLifecycle()
+    val tabs = listsState.tabs
+
+    var itemDialog by remember { mutableStateOf<DialogTarget?>(null) }
+    var listDialog by remember { mutableStateOf<ListDialog?>(null) }
+    var showShare by rememberSaveable { mutableStateOf(false) }
+    var createError by remember { mutableStateOf<String?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val deletedMessage = stringResource(R.string.item_deleted)
+    val undoLabel = stringResource(R.string.undo)
+
+    val pagerState = rememberPagerState(initialPage = listsState.selectedIndex) { tabs.size }
+    val currentTabs by rememberUpdatedState(tabs)
+    // Al terminar de deslizar, la página visible pasa a ser la lista abierta.
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }.collect { page ->
+            currentTabs.getOrNull(page)?.let { listsViewModel.select(it.list) }
+        }
+    }
+    // Y al abrir una lista desde fuera (nueva, unida o tras borrar otra), se va a su página.
+    LaunchedEffect(listsState.selectedIndex, tabs.size) {
+        if (pagerState.currentPage != listsState.selectedIndex) {
+            pagerState.animateScrollToPage(listsState.selectedIndex)
+        }
+    }
+
+    val onDelete: (ShoppingItem) -> Unit = { item ->
+        viewModel.deleteItem(item)
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val result = snackbarHostState.showSnackbar(
+                message = deletedMessage,
+                actionLabel = undoLabel,
+                duration = SnackbarDuration.Short,
+            )
+            if (result == SnackbarResult.ActionPerformed) viewModel.restoreItem(item)
+        }
+    }
+    val hasPurchased = currentState.purchased.isNotEmpty()
+    val shareAvailable = syncState.available
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text(stringResource(R.string.app_name)) },
-                subtitle = if (!state.isLoading && state.pending.isNotEmpty()) {
-                    { Text(stringResource(R.string.pending_count, state.pending.size)) }
-                } else {
-                    null
-                },
-                actions = { syncStatus() },
-                scrollBehavior = scrollBehavior,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().statusBarsPadding(),
+            ) {
+                PrimaryScrollableTabRow(
+                    selectedTabIndex = pagerState.currentPage.coerceIn(0, (tabs.size - 1).coerceAtLeast(0)),
+                    edgePadding = 8.dp,
+                    divider = {},
+                    modifier = Modifier.weight(1f),
+                ) {
+                    tabs.forEachIndexed { index, tab ->
+                        ListTabItem(
+                            tab = tab,
+                            selected = index == pagerState.currentPage,
+                            canRemove = !tab.list.owned || listsState.ownedCount > 1,
+                            onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
+                            onRename = { listDialog = ListDialog.Rename(tab.list) },
+                            onRemove = { listDialog = ListDialog.Remove(tab.list) },
+                        )
+                    }
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .height(48.dp)
+                            .clickable { createError = null; listDialog = ListDialog.Add }
+                            .padding(horizontal = 16.dp),
+                    ) {
+                        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add_list))
+                    }
+                }
+                SyncIconButton(syncState, current) { showShare = true }
+            }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
-            when {
-                state.isLoading -> LoadingIndicator(Modifier.align(Alignment.Center))
-                state.isEmpty -> Text(
-                    stringResource(R.string.empty_list),
-                    style = MaterialTheme.typography.bodyLarge,
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.align(Alignment.Center).padding(32.dp),
+            HorizontalPager(
+                state = pagerState,
+                key = { page -> tabs.getOrNull(page)?.list?.id ?: page },
+                modifier = Modifier.fillMaxSize(),
+            ) { page ->
+                val listId = tabs.getOrNull(page)?.list?.id ?: return@HorizontalPager
+                val state by remember(listId) { viewModel.uiState(listId) }.collectAsStateWithLifecycle()
+                ShoppingListContent(
+                    state = state,
+                    onToggle = viewModel::togglePurchased,
+                    onEdit = { itemDialog = DialogTarget(it) },
+                    onDelete = onDelete,
                 )
-                else -> LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 120.dp),
-                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-                ) {
-                    if (state.pending.isNotEmpty()) {
-                        item(key = "header_pending", contentType = "header") {
-                            SectionHeader(stringResource(R.string.pending_header, state.pending.size))
-                        }
-                        itemsIndexed(
-                            state.pending,
-                            key = { _, it -> it.id },
-                            contentType = { _, _ -> "item" },
-                        ) { index, item ->
-                            ShoppingItemRow(
-                                item, index, state.pending.size, onToggle,
-                                { dialog = DialogTarget(item) }, onDelete, Modifier.animateItem(),
-                            )
-                        }
-                    }
-                    if (hasPurchased) {
-                        item(key = "header_purchased", contentType = "header") {
-                            SectionHeader(stringResource(R.string.purchased_header, state.purchased.size))
-                        }
-                        itemsIndexed(
-                            state.purchased,
-                            key = { _, it -> it.id },
-                            contentType = { _, _ -> "item" },
-                        ) { index, item ->
-                            ShoppingItemRow(
-                                item, index, state.purchased.size, onToggle,
-                                { dialog = DialogTarget(item) }, onDelete, Modifier.animateItem(),
-                            )
-                        }
-                    }
-                }
             }
 
             HorizontalFloatingToolbar(
-                expanded = shareAction != null || hasPurchased,
+                expanded = shareAvailable || hasPurchased,
                 floatingActionButton = {
                     FloatingToolbarDefaults.StandardFloatingActionButton(
-                        onClick = { dialog = DialogTarget(null) },
+                        onClick = { itemDialog = DialogTarget(null) },
                     ) {
                         Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add_item))
                     }
@@ -256,9 +259,12 @@ fun ShoppingListContent(
                     .padding(end = 16.dp)
                     .offset(y = -FloatingToolbarDefaults.ScreenOffset),
             ) {
-                shareAction?.invoke()
+                if (shareAvailable) {
+                    ShareIconButton { showShare = true }
+                    if (current.isShared) SyncNowButton(syncState.syncing, syncViewModel::syncNow)
+                }
                 if (hasPurchased) {
-                    Button(onClick = onClearPurchased) {
+                    Button(onClick = { viewModel.clearPurchased(current.id) }) {
                         Icon(Icons.Filled.ClearAll, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.clear_purchased))
@@ -268,18 +274,196 @@ fun ShoppingListContent(
         }
     }
 
-    dialog?.let { target ->
+    itemDialog?.let { target ->
         val editing = target.item
         ItemDialog(
             title = stringResource(if (editing == null) R.string.add_item else R.string.edit_item),
             initialName = editing?.name.orEmpty(),
             initialQuantity = editing?.quantity ?: 1,
-            onDismiss = { dialog = null },
+            onDismiss = { itemDialog = null },
             onConfirm = { name, quantity ->
-                val ok = if (editing == null) onAdd(name, quantity) else onEdit(editing, name, quantity)
-                if (ok) dialog = null
+                val ok = if (editing == null) viewModel.addItem(current.id, name, quantity)
+                else viewModel.editItem(editing, name, quantity)
+                if (ok) itemDialog = null
             },
         )
+    }
+
+    if (showShare) {
+        val close = {
+            showShare = false
+            syncViewModel.clearActionError()
+        }
+        ShareDialog(
+            list = current,
+            state = syncState,
+            busy = syncBusy,
+            actionError = syncError,
+            onShare = { syncViewModel.shareList(current.id) },
+            onStopSharing = { syncViewModel.stopSharing(current.id) },
+            onLeave = {
+                close()
+                listDialog = ListDialog.Remove(current)
+            },
+            onDismiss = close,
+        )
+    }
+
+    when (val dialog = listDialog) {
+        null -> Unit
+        ListDialog.Add -> {
+            val close = {
+                listDialog = null
+                syncViewModel.clearActionError()
+            }
+            AddListDialog(
+                canCreate = listsState.canCreate,
+                canJoin = syncState.available,
+                busy = syncBusy,
+                createError = createError,
+                joinError = syncError,
+                onCreate = { name ->
+                    listsViewModel.create(name) { error ->
+                        createError = error
+                        if (error == null) listDialog = null
+                    }
+                },
+                onJoin = { code -> syncViewModel.joinSharedList(code, onJoined = close) },
+                onDismiss = close,
+            )
+        }
+        is ListDialog.Rename -> RenameListDialog(
+            initialName = dialog.list.name,
+            onConfirm = { name ->
+                listsViewModel.rename(dialog.list, name)
+                listDialog = null
+            },
+            onDismiss = { listDialog = null },
+        )
+        is ListDialog.Remove -> RemoveListDialog(
+            name = dialog.list.name,
+            owned = dialog.list.owned,
+            onConfirm = {
+                listsViewModel.remove(dialog.list)
+                listDialog = null
+            },
+            onDismiss = { listDialog = null },
+        )
+    }
+}
+
+/**
+ * Pestaña de una lista: nombre, artículos por comprar y, si es ajena, un icono.
+ * Al mantenerla pulsada, un menú para renombrarla y borrarla (o salir, si es ajena).
+ */
+@Composable
+private fun ListTabItem(
+    tab: ListTab,
+    selected: Boolean,
+    canRemove: Boolean,
+    onClick: () -> Unit,
+    onRename: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    var menu by remember { mutableStateOf(false) }
+    val color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .height(48.dp)
+            .combinedClickable(onClick = onClick, onLongClick = { menu = true })
+            .padding(horizontal = 16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (!tab.list.owned) {
+                Icon(
+                    Icons.Filled.Group,
+                    contentDescription = stringResource(R.string.joined_list),
+                    tint = color,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(
+                text = if (tab.pending > 0) stringResource(R.string.tab_label, tab.list.name, tab.pending)
+                else tab.list.name,
+                style = MaterialTheme.typography.titleSmall,
+                color = color,
+                maxLines = 1,
+            )
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.rename_list)) },
+                onClick = { menu = false; onRename() },
+            )
+            DropdownMenuItem(
+                text = {
+                    Text(stringResource(if (tab.list.owned) R.string.delete_list else R.string.exit_list))
+                },
+                enabled = canRemove,
+                onClick = { menu = false; onRemove() },
+            )
+        }
+    }
+}
+
+/** Contenido de una lista: por comprar y comprados. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ShoppingListContent(
+    state: ShoppingListUiState,
+    onToggle: (ShoppingItem) -> Unit,
+    onEdit: (ShoppingItem) -> Unit,
+    onDelete: (ShoppingItem) -> Unit,
+) {
+    Box(Modifier.fillMaxSize()) {
+        when {
+            state.isLoading -> LoadingIndicator(Modifier.align(Alignment.Center))
+            state.isEmpty -> Text(
+                stringResource(R.string.empty_list),
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.Center).padding(32.dp),
+            )
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 120.dp),
+                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+            ) {
+                if (state.pending.isNotEmpty()) {
+                    item(key = "header_pending", contentType = "header") {
+                        SectionHeader(stringResource(R.string.pending_header, state.pending.size))
+                    }
+                    itemsIndexed(
+                        state.pending,
+                        key = { _, it -> it.id },
+                        contentType = { _, _ -> "item" },
+                    ) { index, item ->
+                        ShoppingItemRow(
+                            item, index, state.pending.size, onToggle,
+                            { onEdit(item) }, onDelete, Modifier.animateItem(),
+                        )
+                    }
+                }
+                if (state.purchased.isNotEmpty()) {
+                    item(key = "header_purchased", contentType = "header") {
+                        SectionHeader(stringResource(R.string.purchased_header, state.purchased.size))
+                    }
+                    itemsIndexed(
+                        state.purchased,
+                        key = { _, it -> it.id },
+                        contentType = { _, _ -> "item" },
+                    ) { index, item ->
+                        ShoppingItemRow(
+                            item, index, state.purchased.size, onToggle,
+                            { onEdit(item) }, onDelete, Modifier.animateItem(),
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -443,12 +627,9 @@ private fun ShoppingListPreview() {
                 purchased = listOf(ShoppingItem(id = "3", name = "Huevos", quantity = 12, purchased = true)),
                 isLoading = false,
             ),
-            snackbarHostState = remember { SnackbarHostState() },
-            onAdd = { _, _ -> true },
-            onEdit = { _, _, _ -> true },
             onToggle = {},
+            onEdit = {},
             onDelete = {},
-            onClearPurchased = {},
         )
     }
 }

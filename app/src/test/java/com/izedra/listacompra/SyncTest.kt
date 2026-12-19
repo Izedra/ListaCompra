@@ -1,9 +1,11 @@
 package com.izedra.listacompra
 
+import com.izedra.listacompra.data.ListStore
 import com.izedra.listacompra.data.ShoppingItem
 import com.izedra.listacompra.data.mergeRemote
 import com.izedra.listacompra.sync.SyncManager
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -38,6 +40,13 @@ class SyncTest {
         val result = mergeRemote(local, listOf(item("a")))
         assertEquals(listOf("b"), result.deletes)
         assertTrue(result.upserts.isEmpty())
+    }
+
+    @Test
+    fun ownListLimit_isSeven() {
+        assertEquals(7, ListStore.MAX_OWN_LISTS)
+        assertTrue(ListStore.canCreateOwnList(6))
+        assertFalse(ListStore.canCreateOwnList(7))
     }
 
     @Test

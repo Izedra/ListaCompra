@@ -21,25 +21,30 @@ data class ShoppingListUiState(
     val isEmpty: Boolean get() = pending.isEmpty() && purchased.isEmpty()
 }
 
+/** Artículos de cada lista. Cada pestaña pide el estado de la suya con [uiState]. */
 class ShoppingListViewModel(private val repository: ShoppingRepository) : ViewModel() {
 
-    val uiState: StateFlow<ShoppingListUiState> = repository.items
-        .map { items ->
-            val (purchased, pending) = items.partition { it.purchased }
-            ShoppingListUiState(pending = pending, purchased = purchased, isLoading = false)
-        }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = ShoppingListUiState(),
-        )
+    private val states = mutableMapOf<String, StateFlow<ShoppingListUiState>>()
 
-    /** Añade un artículo. Devuelve false si el nombre está vacío. */
-    fun addItem(name: String, quantity: Int = 1): Boolean {
+    fun uiState(listId: String): StateFlow<ShoppingListUiState> = states.getOrPut(listId) {
+        repository.items(listId)
+            .map { items ->
+                val (purchased, pending) = items.partition { it.purchased }
+                ShoppingListUiState(pending = pending, purchased = purchased, isLoading = false)
+            }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5_000),
+                initialValue = ShoppingListUiState(),
+            )
+    }
+
+    /** Añade un artículo a una lista. Devuelve false si el nombre está vacío. */
+    fun addItem(listId: String, name: String, quantity: Int = 1): Boolean {
         val cleanName = name.trim()
         if (cleanName.isEmpty()) return false
         viewModelScope.launch {
-            repository.add(ShoppingItem(name = cleanName, quantity = quantity.coerceAtLeast(1)))
+            repository.add(ShoppingItem(listId = listId, name = cleanName, quantity = quantity.coerceAtLeast(1)))
         }
         return true
     }
@@ -67,8 +72,8 @@ class ShoppingListViewModel(private val repository: ShoppingRepository) : ViewMo
         viewModelScope.launch { repository.add(item) }
     }
 
-    fun clearPurchased() {
-        viewModelScope.launch { repository.deletePurchased() }
+    fun clearPurchased(listId: String) {
+        viewModelScope.launch { repository.deletePurchased(listId) }
     }
 
     companion object {

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
@@ -14,36 +13,30 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.izedra.listacompra.R
+import com.izedra.listacompra.data.ShoppingList
 import com.izedra.listacompra.sync.SyncState
 
-/** Icono de la barra superior: indica si la lista está compartida y si sincroniza bien. */
+/** Icono de la barra superior: indica si la lista abierta está compartida y si sincroniza bien. */
 @Composable
-fun SyncIconButton(state: SyncState, onClick: () -> Unit) {
-    if (!state.available) return
+fun SyncIconButton(state: SyncState, list: ShoppingList?, onClick: () -> Unit) {
+    if (!state.available || list == null) return
     val icon = when {
-        state.code == null -> Icons.Filled.Share
+        list.code == null -> Icons.Filled.Share
         state.error != null -> Icons.Filled.CloudOff
         state.lastSyncAt == null -> Icons.Filled.Sync
         else -> Icons.Filled.CloudDone
@@ -74,23 +67,27 @@ fun SyncNowButton(syncing: Boolean, onClick: () -> Unit) {
     }
 }
 
+/**
+ * Compartir la lista abierta. Una lista propia sin compartir ofrece compartirla; una
+ * compartida muestra su código. Desde una lista ajena se puede salir de ella.
+ */
 @Composable
 fun ShareDialog(
+    list: ShoppingList,
     state: SyncState,
     busy: Boolean,
     actionError: String?,
-    onCreate: () -> Unit,
-    onJoin: (String) -> Unit,
+    onShare: () -> Unit,
+    onStopSharing: () -> Unit,
     onLeave: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
-    var code by rememberSaveable { mutableStateOf("") }
-    val shared = state.code
+    val shared = list.code
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.share_list)) },
+        title = { Text(list.name) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (shared != null) {
@@ -116,29 +113,20 @@ fun ShareDialog(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(stringResource(R.string.send_code)) }
-                    OutlinedButton(onClick = onLeave, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.leave_list))
+                    if (list.owned) {
+                        OutlinedButton(onClick = onStopSharing, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.leave_list))
+                        }
+                    } else {
+                        OutlinedButton(onClick = onLeave, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.exit_list))
+                        }
                     }
                 } else {
                     Text(stringResource(R.string.share_intro))
-                    Button(onClick = onCreate, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = onShare, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.create_shared_list))
                     }
-                    Text(stringResource(R.string.join_intro))
-                    OutlinedTextField(
-                        value = code,
-                        onValueChange = { code = it.take(16) },
-                        label = { Text(stringResource(R.string.list_code)) },
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.large,
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    FilledTonalButton(
-                        onClick = { onJoin(code) },
-                        enabled = !busy && code.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(stringResource(R.string.join_list)) }
                     if (busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
                     actionError?.let {
                         Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
