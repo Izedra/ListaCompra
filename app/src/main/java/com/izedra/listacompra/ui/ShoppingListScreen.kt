@@ -1,6 +1,5 @@
 package com.izedra.listacompra.ui
 
-import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,9 +29,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.ShoppingCart
-import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonGroupDefaults
@@ -103,30 +100,13 @@ fun ShoppingListScreen(
 ) {
     val listsState by listsViewModel.uiState.collectAsStateWithLifecycle()
     val updateState by updateViewModel.state.collectAsStateWithLifecycle()
-    val updateMessage by updateViewModel.message.collectAsStateWithLifecycle()
     val context = LocalContext.current
-
-    // Respuesta a «Buscar actualizaciones» cuando no hay nada que instalar.
-    updateMessage?.let { message ->
-        val text = when (message) {
-            UpdateMessage.UpToDate -> stringResource(R.string.up_to_date)
-            is UpdateMessage.Failed -> stringResource(R.string.update_check_failed, message.detail)
-        }
-        LaunchedEffect(message) {
-            Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
-            updateViewModel.clearMessage()
-        }
-    }
 
     val current = listsState.selected
     if (listsState.isLoading || current == null) {
         Box(Modifier.fillMaxSize()) { LoadingIndicator(Modifier.align(Alignment.Center)) }
     } else {
-        ListsScreen(
-            listsState, current, viewModel, listsViewModel, syncViewModel,
-            appVersion = updateViewModel.currentVersion,
-            onCheckUpdates = { updateViewModel.check(manual = true) },
-        )
+        ListsScreen(listsState, current, viewModel, listsViewModel, syncViewModel)
     }
 
     updateState?.let { update ->
@@ -167,8 +147,6 @@ private fun ListsScreen(
     viewModel: ShoppingListViewModel,
     listsViewModel: ListsViewModel,
     syncViewModel: SyncViewModel,
-    appVersion: String,
-    onCheckUpdates: () -> Unit,
 ) {
     val syncState by syncViewModel.state.collectAsStateWithLifecycle()
     val syncBusy by syncViewModel.busy.collectAsStateWithLifecycle()
@@ -246,7 +224,6 @@ private fun ListsScreen(
                     }
                 }
                 SyncIconButton(syncState, current) { showShare = true }
-                MoreMenu(appVersion, onCheckUpdates)
             }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -357,29 +334,6 @@ private fun ListsScreen(
             },
             onDismiss = { listDialog = null },
         )
-    }
-}
-
-/** Menú ⋮ de la barra superior: versión instalada y búsqueda de actualizaciones. */
-@Composable
-private fun MoreMenu(appVersion: String, onCheckUpdates: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) {
-            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more_options))
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.check_updates)) },
-                leadingIcon = { Icon(Icons.Filled.SystemUpdate, contentDescription = null) },
-                onClick = { open = false; onCheckUpdates() },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.app_version, appVersion)) },
-                enabled = false,
-                onClick = {},
-            )
-        }
     }
 }
 

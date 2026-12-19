@@ -20,53 +20,28 @@ data class UpdateUiState(
     val error: String? = null,
 )
 
-/** Resultado de una búsqueda pedida a mano cuando no hay nada que instalar. */
-sealed interface UpdateMessage {
-    data object UpToDate : UpdateMessage
-    data class Failed(val detail: String) : UpdateMessage
-}
-
 class UpdateViewModel(
     private val checker: UpdateChecker,
     private val installer: UpdateInstaller,
-    val currentVersion: String,
+    private val currentVersion: String,
 ) : ViewModel() {
     private val _state = MutableStateFlow<UpdateUiState?>(null)
     val state: StateFlow<UpdateUiState?> = _state.asStateFlow()
 
-    private val _message = MutableStateFlow<UpdateMessage?>(null)
-    val message: StateFlow<UpdateMessage?> = _message.asStateFlow()
-
     private var checking = false
 
-    /** Versión que el usuario dejó para «Más tarde»: no se vuelve a avisar sola. */
-    private var postponed: String? = null
-
     /**
-     * Busca una versión nueva. La automática (al volver a la app) calla si no hay nada
-     * o falla la conexión; la manual siempre responde.
+     * Busca una versión nueva cada vez que se vuelve a la app (también tras «Más tarde»);
+     * sin conexión simplemente no avisa.
      */
-    fun check(manual: Boolean = false) {
+    fun check() {
         if (checking || _state.value != null) return
         checking = true
         viewModelScope.launch {
-            val result = runCatching { checker.newerThan(currentVersion) }
+            val release = runCatching { checker.newerThan(currentVersion) }.getOrNull()
             checking = false
-            val release = result.getOrNull()
-            when {
-                release != null && (manual || release.version != postponed) ->
-                    _state.value = UpdateUiState(release)
-                !manual -> Unit
-                result.isFailure -> _message.value = UpdateMessage.Failed(
-                    result.exceptionOrNull()?.let { it.message ?: it.toString() }.orEmpty(),
-                )
-                else -> _message.value = UpdateMessage.UpToDate
-            }
+            if (release != null) _state.value = UpdateUiState(release)
         }
-    }
-
-    fun clearMessage() {
-        _message.value = null
     }
 
     fun canInstall(): Boolean = installer.canInstall()
@@ -84,7 +59,6 @@ class UpdateViewModel(
     }
 
     fun dismiss() {
-        postponed = _state.value?.release?.version
         _state.value = null
     }
 
