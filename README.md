@@ -4,12 +4,13 @@ App Android de lista de la compra, escrita en Kotlin con Jetpack Compose. Los da
 
 ## Funciones
 
+- Varias listas, una por pestaña: se cambia tocando la pestaña o deslizando. La pestaña **+** crea una lista nueva (hasta 7 propias) o une una ajena con su código. Mantener pulsada una pestaña permite renombrarla y borrarla (o salir, si es ajena).
 - Añadir artículos con nombre y cantidad (botón **+**).
 - Marcar y desmarcar como comprado (casilla). Los comprados bajan a su propia sección, tachados.
 - Editar un artículo tocándolo.
 - Borrar un artículo (papelera), con opción de **Deshacer**.
 - Borrar de una vez todos los comprados (icono de la barra superior).
-- Compartir la lista (icono de la barra superior): crea un código y envíalo. Quien lo introduzca verá y editará la misma lista, sincronizada cada pocos segundos mientras la app está abierta. Sin conexión se sigue usando y se sube al volver.
+- Compartir la lista abierta (icono de la barra superior): crea un código y envíalo. Las demás listas siguen siendo privadas. Quien lo introduzca verá y editará la misma lista, sincronizada cada pocos segundos mientras la app está abierta. Sin conexión se sigue usando y se sube al volver.
 
 ## Estructura
 

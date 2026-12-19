@@ -1,7 +1,8 @@
 package com.izedra.listacompra.sync
 
-import android.content.SharedPreferences
+import com.izedra.listacompra.data.ListStore
 import com.izedra.listacompra.data.ShoppingItemDao
+import com.izedra.listacompra.data.ShoppingListDao
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,100 +14,108 @@ import java.security.SecureRandom
 data class SyncState(
     /** Servidor configurado al compilar. Si es false, no se puede compartir. */
     val available: Boolean,
-    /** Código de la lista compartida, o null si la lista es solo local. */
-    val code: String? = null,
     val syncing: Boolean = false,
     val lastSyncAt: Long? = null,
     val error: String? = null,
 )
 
 /**
- * Sincroniza la lista local con el servidor bajo demanda: al traer la app a primer
- * plano y cuando el usuario pulsa «Sincronizar». Sube los cambios pendientes y luego
- * descarga el estado del servidor.
+ * Sincroniza con el servidor las listas compartidas, bajo demanda: al traer la app a
+ * primer plano y cuando el usuario pulsa «Sincronizar». De cada lista sube los cambios
+ * pendientes y luego descarga su estado en el servidor.
  */
 class SyncManager(
-    private val dao: ShoppingItemDao,
+    private val itemDao: ShoppingItemDao,
+    private val listDao: ShoppingListDao,
+    private val store: ListStore,
     private val remote: RemoteApi?,
-    private val prefs: SharedPreferences,
 ) {
-    private val _state = MutableStateFlow(
-        SyncState(available = remote != null, code = prefs.getString(KEY_CODE, null)?.takeIf { remote != null })
-    )
+    private val _state = MutableStateFlow(SyncState(available = remote != null))
     val state: StateFlow<SyncState> = _state.asStateFlow()
 
     private val mutex = Mutex()
 
-    val isShared: Boolean get() = _state.value.code != null
+    suspend fun isShared(listId: String): Boolean = remote != null && listDao.get(listId)?.code != null
 
-    /** Crea una lista compartida nueva con los artículos actuales. */
-    suspend fun createSharedList(): Result<String> = mutex.withLock {
+    /** Comparte una lista propia: la crea en el servidor con sus artículos y devuelve el código. */
+    suspend fun shareList(listId: String): Result<String> = mutex.withLock {
         val api = remote ?: return Result.failure(IllegalStateException("Sin servidor"))
-        val code = generateCode()
         runCatching {
+            val list = listDao.get(listId) ?: throw NoSuchElementException("La lista ya no existe")
+            list.code?.let { return@runCatching it }
+            val code = generateCode()
             api.createList(code)
-            dao.purgeAllDeleted()
-            dao.markAllDirty()
-            pushPending(api, code)
-            setCode(code)
+            itemDao.purgeAllDeleted(listId)
+            itemDao.markAllDirty(listId)
+            pushPending(api, listId, code)
+            listDao.setCode(listId, code)
+            markSynced()
             code
         }
     }
 
-    /** Se une a una lista existente. Sustituye la lista local por la del servidor. */
+    /** Se une a una lista ajena con su código: la añade como lista nueva y la abre. */
     suspend fun joinSharedList(rawCode: String): Result<Unit> = mutex.withLock {
         val api = remote ?: return Result.failure(IllegalStateException("Sin servidor"))
         val code = normalizeCode(rawCode)
             ?: return Result.failure(IllegalArgumentException("Código no válido"))
         runCatching {
+            if (listDao.findByCode(code) != null) throw IllegalStateException("Ya tienes esta lista")
             if (!api.listExists(code)) throw NoSuchElementException("No existe ninguna lista con ese código")
-            dao.replaceAll(api.fetch(code))
-            setCode(code)
+            val items = api.fetch(code)
+            val list = store.addJoined(code)
+            itemDao.applyRemote(list.id, items)
+            markSynced()
         }
     }
 
-    /** Deja de compartir: la lista sigue en este dispositivo, pero ya no se sincroniza. */
-    suspend fun leaveSharedList() = mutex.withLock {
-        setCode(null)
-        dao.purgeAllDeleted()
+    /** Deja de compartir una lista propia: sigue en este dispositivo, pero ya no se sincroniza. */
+    suspend fun stopSharing(listId: String) = mutex.withLock {
+        listDao.setCode(listId, null)
+        itemDao.purgeAllDeleted(listId)
     }
 
-    /** Sube los cambios pendientes y descarga el estado del servidor. */
+    /** Sube los cambios pendientes de cada lista compartida y descarga su estado. */
     suspend fun syncNow() = mutex.withLock {
         val api = remote ?: return@withLock
-        val code = _state.value.code ?: return@withLock
+        val lists = listDao.getShared()
+        if (lists.isEmpty()) return@withLock
         _state.update { it.copy(syncing = true) }
-        val result = runCatching {
-            pushPending(api, code)
-            dao.applyRemote(api.fetch(code))
+        var error: Throwable? = null
+        for (list in lists) {
+            val code = list.code ?: continue
+            runCatching {
+                pushPending(api, list.id, code)
+                itemDao.applyRemote(list.id, api.fetch(code))
+            }.onFailure { if (error == null) error = it }
         }
+        val failure = error
         _state.update {
-            result.fold(
-                onSuccess = { _ -> it.copy(syncing = false, lastSyncAt = System.currentTimeMillis(), error = null) },
-                onFailure = { e -> it.copy(syncing = false, error = e.message ?: e.toString()) },
-            )
+            if (failure == null) {
+                it.copy(syncing = false, lastSyncAt = System.currentTimeMillis(), error = null)
+            } else {
+                it.copy(syncing = false, error = failure.message ?: failure.toString())
+            }
         }
     }
 
-    private suspend fun pushPending(api: RemoteApi, code: String) {
-        val (deleted, changed) = dao.getDirty().partition { it.deleted }
+    private fun markSynced() {
+        _state.update { it.copy(lastSyncAt = System.currentTimeMillis(), error = null) }
+    }
+
+    private suspend fun pushPending(api: RemoteApi, listId: String, code: String) {
+        val (deleted, changed) = itemDao.getDirty(listId).partition { it.deleted }
         if (deleted.isNotEmpty()) {
             api.delete(code, deleted.map { it.id })
-            deleted.forEach { dao.purgeDeleted(it.id, it.updatedAt) }
+            deleted.forEach { itemDao.purgeDeleted(it.id, it.updatedAt) }
         }
         if (changed.isNotEmpty()) {
             api.upsert(code, changed)
-            changed.forEach { dao.clearDirty(it.id, it.updatedAt) }
+            changed.forEach { itemDao.clearDirty(it.id, it.updatedAt) }
         }
     }
 
-    private fun setCode(code: String?) {
-        prefs.edit().apply { if (code == null) remove(KEY_CODE) else putString(KEY_CODE, code) }.apply()
-        _state.update { it.copy(code = code, error = null, lastSyncAt = null) }
-    }
-
     companion object {
-        private const val KEY_CODE = "list_code"
         private const val CODE_LENGTH = 10
         /** Sin caracteres que se confundan (0/O, 1/I/L). */
         private const val ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"

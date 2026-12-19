@@ -8,6 +8,7 @@ import androidx.activity.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.izedra.listacompra.ui.ListsViewModel
 import com.izedra.listacompra.ui.ShoppingListScreen
 import com.izedra.listacompra.ui.ShoppingListViewModel
 import com.izedra.listacompra.ui.SyncViewModel
@@ -21,6 +22,9 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: ShoppingListViewModel by viewModels {
         ShoppingListViewModel.factory(app.repository)
+    }
+    private val listsViewModel: ListsViewModel by viewModels {
+        ListsViewModel.factory(app.listStore)
     }
     private val syncViewModel: SyncViewModel by viewModels {
         SyncViewModel.factory(app.syncManager)
@@ -38,7 +42,7 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             ListacompraTheme {
-                ShoppingListScreen(viewModel, syncViewModel, updateViewModel)
+                ShoppingListScreen(viewModel, listsViewModel, syncViewModel, updateViewModel)
             }
         }
     }
