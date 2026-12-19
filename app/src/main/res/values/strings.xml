@@ -15,7 +15,7 @@
     <string name="undo">Deshacer</string>
     <string name="quantity_format">×%1$d</string>
     <string name="share_list">Compartir lista</string>
-    <string name="share_intro">Esta lista es privada. Compártela para editarla con otras personas o desde varios dispositivos: tus demás listas seguirán siendo privadas. Se sincroniza al abrir la app y al pulsar «Sincronizar».</string>
+    <string name="share_intro">Esta lista es privada. Compártela para editarla con otras personas o desde varios dispositivos: tus demás listas seguirán siendo privadas. Se sincroniza al abrir la app y al deslizar la lista hacia abajo.</string>
     <string name="create_shared_list">Compartir esta lista</string>
     <string name="join_intro">¿Te han pasado un código? Únete a esa lista: se añadirá como una pestaña más, sin tocar tus listas.</string>
     <string name="list_code">Código de la lista</string>
